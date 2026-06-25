@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VenuVocab</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+html{
+    scroll-snap-type:y mandatory;
+    overflow-y:scroll;
+    height:100%;
+}
+
+body{
+    background:#000;
+    font-family:Arial,sans-serif;
+}
+
+.word-card{
+    width:100vw;
+    height:100vh;
+    position:relative;
+    scroll-snap-align:start;
+    overflow:hidden;
+}
+
+.word-image{
+    width:100%;
+    height:100%;
+    object-fit:contain;
+    background:#000;
+    cursor:pointer;
+}
+
+.overlay{
+    position:absolute;
+    bottom:20px;
+    left:0;
+    right:0;
+    text-align:center;
+    color:white;
+    font-size:22px;
+    font-weight:bold;
+    text-shadow:0 0 10px black;
+}
+
+.status{
+    margin-top:10px;
+    font-size:16px;
+    color:#ddd;
+}
+</style>
+</head>
+<body>
+
+<div id="container"></div>
+
+<script>
+
+const words = [
+
+{
+    word:"Apple",
+
+    image:"https://raw.githubusercontent.com/p-venu/dictionary_images/eb1a9f8613ed583c4f6f1a3f87e8b53693b88a85/apple%20image.png",
+
+    audios:[
+        "https://raw.githubusercontent.com/p-venu/dictionary_audios/67ea594473375de9f57f327b14d74b74f30396a9/apple.mp3",
+        "https://raw.githubusercontent.com/p-venu/dictionary_audios/67ea594473375de9f57f327b14d74b74f30396a9/apple_telugu.mp3",
+        "https://raw.githubusercontent.com/p-venu/dictionary_audios/67ea594473375de9f57f327b14d74b74f30396a9/apple_ex_1.mp3"
+    ]
+},
+
+{
+    word:"Brave",
+
+    image:"https://raw.githubusercontent.com/p-venu/dictionary_images/eb1a9f8613ed583c4f6f1a3f87e8b53693b88a85/brave%20image.png",
+
+    audios:[
+        "https://raw.githubusercontent.com/p-venu/dictionary_audios/67ea594473375de9f57f327b14d74b74f30396a9/brave.mp3",
+        "https://raw.githubusercontent.com/p-venu/dictionary_audios/67ea594473375de9f57f327b14d74b74f30396a9/brave_telugu.mp3",
+        "https://raw.githubusercontent.com/p-venu/dictionary_audios/67ea594473375de9f57f327b14d74b74f30396a9/brave_ex_1.mp3"
+    ]
+}
+
+];
+const container = document.getElementById("container");
+
+let currentAudio = null;
+let currentStatus = null;
+let isPaused = false;
+
+const audioCache = {};
+
+function preloadAudio(url){
+
+    return new Promise((resolve,reject)=>{
+
+        if(audioCache[url]){
+            resolve(audioCache[url]);
+            return;
+        }
+
+        const audio = new Audio();
+
+        audio.preload = "auto";
+
+        audio.addEventListener(
+            "canplaythrough",
+            ()=>{
+
+                audioCache[url] = audio;
+
+                resolve(audio);
+
+            },
+            {once:true}
+        );
+
+        audio.addEventListener(
+            "error",
+            reject,
+            {once:true}
+        );
+
+        audio.src = url;
+
+        audio.load();
+    });
+}
+
+async function preloadWordSet(audioList){
+
+    await Promise.all(
+
+        audioList.map(
+
+            url => preloadAudio(url)
+
+        )
+
+    );
+}
+
+function sleep(ms){
+
+    return new Promise(
+
+        resolve => setTimeout(resolve,ms)
+
+    );
+}
+
+async function playAudio(url){
+
+    const audio = await preloadAudio(url);
+
+    return new Promise((resolve)=>{
+
+        audio.currentTime = 0;
+
+        currentAudio = audio;
+
+        audio.onended = ()=>{
+
+            currentAudio = null;
+
+            resolve();
+        };
+
+        audio.play();
+    });
+}
+async function playSequence(audioList,status,index){
+
+    try{
+
+        status.innerText = "Loading Audios...";
+
+        await preloadWordSet(audioList);
+
+        if(words[index + 1]){
+
+            preloadWordSet(
+                words[index + 1].audios
+            );
+        }
+
+        status.innerText = "Playing Word";
+
+        await playAudio(audioList[0]);
+
+        await sleep(1000);
+
+        status.innerText = "Playing Translation";
+
+        await playAudio(audioList[1]);
+
+        await sleep(1000);
+
+        status.innerText = "Playing Example";
+
+        await playAudio(audioList[2]);
+
+        status.innerText =
+            "Completed - Tap To Play Again";
+
+    }
+    catch(error){
+
+        console.error(error);
+
+        status.innerText =
+            "Error Loading Audio";
+    }
+
+    currentAudio = null;
+}
+
+words.forEach((item,index)=>{
+
+    const card =
+        document.createElement("div");
+
+    card.className = "word-card";
+
+    card.innerHTML = `
+        <img class="word-image"
+             src="${item.image}"
+             alt="${item.word}">
+
+        <div class="overlay">
+            ${item.word}
+
+            <div class="status">
+                Tap Image To Play
+            </div>
+        </div>
+    `;
+
+    const image =
+        card.querySelector(".word-image");
+
+    const status =
+        card.querySelector(".status");
+
+    image.addEventListener("click",()=>{
+                if(currentAudio){
+
+            if(currentAudio.paused){
+
+                currentAudio.play();
+
+                status.innerText =
+                    "Playing...";
+
+                isPaused = false;
+
+            }
+            else{
+
+                currentAudio.pause();
+
+                status.innerText =
+                    "Paused";
+
+                isPaused = true;
+            }
+
+            return;
+        }
+
+        currentStatus = status;
+
+        playSequence(
+            item.audios,
+            status,
+            index
+        );
+    });
+
+    container.appendChild(card);
+});
+
+</script>
+
+</body>
+</html>
